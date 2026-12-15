@@ -65,7 +65,7 @@ EarthquakeEventSelection::EarthquakeEventSelection(RandomVariablesContainer *the
   
     StochasticMotionInput *theStochasticMotionWidget = new StochasticMotionInput(theRandomVariables);
     PEER_NGA_Records *peerNgaRecords = new PEER_NGA_Records(generalInfo, this);
-    RockOutcrop *theRockOutcrop = new RockOutcrop(theRandomVariables);
+    RockOutcrop *theRockOutcrop = new RockOutcrop(false, theRandomVariables); // false: not the standalone QS3hark app
     ExistingPEER_Records *theExistingPeerEvents = new ExistingPEER_Records(theRandomVariables);
     ExistingSimCenterEvents *theExistingEvents = new ExistingSimCenterEvents(theRandomVariables);
     User_Defined_Database *userDefinedDatabase = new User_Defined_Database(generalInfo, this);
