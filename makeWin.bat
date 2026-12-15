@@ -18,14 +18,15 @@ setlocal enabledelayedexpansion
 
 :: =====================================================================
 :: CONFIG -- adjust these paths for your machine
+::   (each can be overridden by setting the env variable before calling, e.g. in CI)
 :: =====================================================================
-set "QT=C:\Qt6\6.10.2\msvc2022_64"
-set "SEVENZIP=C:\Program Files\7-Zip\7z.exe"
-set "VCVARS=C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
-set "pathToOpenSees=%USERPROFILE%\bin\OpenSees3.8.0"
-set "pathToDakota=%USERPROFILE%\dakota\dakota6.24"
-set "pathToPython=%USERPROFILE%\python_releases\python3.12.zip"
-set "APPLICATIONS_DIR=%CD%\..\SimCenterBackendApplications\applications"
+if not defined QT               set "QT=C:\Qt6\6.10.2\msvc2022_64"
+if not defined SEVENZIP         set "SEVENZIP=C:\Program Files\7-Zip\7z.exe"
+if not defined VCVARS           set "VCVARS=C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
+if not defined pathToOpenSees   set "pathToOpenSees=%USERPROFILE%\bin\OpenSees3.8.0"
+if not defined pathToDakota     set "pathToDakota=%USERPROFILE%\dakota\dakota6.24"
+if not defined pathToPython     set "pathToPython=%USERPROFILE%\python_releases\python3.12.zip"
+if not defined APPLICATIONS_DIR set "APPLICATIONS_DIR=%CD%\..\SimCenterBackendApplications\applications"
 :: =====================================================================
 
 set "PROJECT_NAME=EE_UQ"
@@ -117,6 +118,12 @@ if "%RELEASE%"=="YES" (
 
 call "%VCVARS%"
 
+where ninja >nul 2>&1
+if errorlevel 1 (
+    echo FAIL: ninja not found on PATH. Install it, e.g. choco install ninja, or add the VS CMake tools component.
+    exit /b 1
+)
+
 :: ---- Wipe build dir if requested ----
 
 if "%WIPE%"=="TRUE" (
@@ -132,7 +139,7 @@ echo.
 echo Running conan install...
 echo.
 
-conan install . --output-folder="%BUILD_DIR%" --build missing -s build_type=Release -pr "%CONAN_PROFILE%" -c tools.cmake.cmaketoolchain:generator=Ninja
+conan install . --output-folder="%BUILD_DIR%" --build missing -s build_type=Release -pr "%CONAN_PROFILE%" -c tools.cmake.cmaketoolchain:generator=Ninja -c tools.cmake.cmaketoolchain:user_presets=""
 if errorlevel 1 (
     echo.
     echo FAIL: Conan install failed.
@@ -147,6 +154,12 @@ echo.
 echo Configuring CMake...
 echo.
 
+:: Temporarily hide preset files -- Conan-generated Ninja presets include
+:: an architecture field that CMake rejects even with strategy:external.
+:: The cmake call below passes everything explicitly so presets aren't needed.
+if exist CMakePresets.json     ren CMakePresets.json     CMakePresets.json.bak
+if exist CMakeUserPresets.json ren CMakeUserPresets.json CMakeUserPresets.json.bak
+
 cmake -B "%BUILD_DIR%" -S . ^
     -G Ninja ^
     -DCMAKE_TOOLCHAIN_FILE="%BUILD_DIR%\conan_toolchain.cmake" ^
@@ -154,8 +167,12 @@ cmake -B "%BUILD_DIR%" -S . ^
     -DCMAKE_CXX_FLAGS="%RELEASE_FLAG%" ^
     -DCMAKE_DAKOTA_VERSION=624 ^
     -DCMAKE_BUILD_TYPE=Release
+set "CMAKE_STATUS=%ERRORLEVEL%"
 
-if errorlevel 1 (
+if exist CMakePresets.json.bak     ren CMakePresets.json.bak     CMakePresets.json
+if exist CMakeUserPresets.json.bak ren CMakeUserPresets.json.bak CMakeUserPresets.json
+
+if not "%CMAKE_STATUS%"=="0" (
     echo.
     echo FAIL: CMake configure failed.
     echo.

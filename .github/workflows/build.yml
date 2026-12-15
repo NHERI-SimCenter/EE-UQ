@@ -1,0 +1,174 @@
+name: Build
+
+# EE-UQ CI, following quoFEM's .github/workflows/build.yml.
+#   Step 1 (this file for now): build the app on Linux, macOS and Windows using the same
+#           scripts developers use (makeLinux.sh, makeMac.sh, makeWin.bat).
+#   Step 2 (later): build the backend, fetch Dakota + OpenSees and run the examples listed in
+#           Examples/ExamplesCI.txt through the app (EE_UQ -t <sec> -o run.json input.json),
+#           comparing uqResults against Examples/<ex>/out/runSave.json.
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      common_ref:
+        description: SimCenterCommon branch/tag/sha to build against
+        default: master
+      shark_ref:
+        description: QS3hark branch/tag/sha to build against
+        default: master
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  QT_VERSION: 6.10.2
+  QT_MODULES: qtcharts qtwebengine qtwebchannel qtpositioning qt3d
+
+jobs:
+  build:
+    name: build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            qt_arch: linux_gcc_64
+          - os: macos-15            # arm64
+            qt_arch: clang_64
+          - os: windows-2022
+            qt_arch: win64_msvc2022_64
+
+    steps:
+      # SimCenter scripts expect sibling folders: EE-UQ/, SimCenterCommon/ and QS3hark/
+      - name: Checkout EE-UQ
+        uses: actions/checkout@v4
+        with:
+          path: EE-UQ
+
+      - name: Checkout SimCenterCommon
+        uses: actions/checkout@v4
+        with:
+          repository: NHERI-SimCenter/SimCenterCommon
+          ref: ${{ github.event.inputs.common_ref || 'master' }}
+          path: SimCenterCommon
+
+      - name: Checkout QS3hark
+        uses: actions/checkout@v4
+        with:
+          repository: NHERI-SimCenter/QS3hark
+          ref: ${{ github.event.inputs.shark_ref || 'master' }}
+          path: QS3hark
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Linux system packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          # build deps
+          sudo apt-get install -y ninja-build \
+            libgl1-mesa-dev libglu1-mesa-dev freeglut3-dev \
+            libcurl4-openssl-dev libxkbcommon-dev libvulkan-dev
+          # libs prebuilt Qt WebEngine links against (needed at link time)
+          sudo apt-get install -y \
+            libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libxrender1 \
+            libxtst6 libxkbfile1 libasound2t64
+          # libs Qt needs at runtime (step 2 runs the app)
+          sudo apt-get install -y \
+            libnss3 libgbm1 libegl1 libfontconfig1 libdbus-1-3 \
+            libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+            libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 \
+            libxcb-xinerama0 libxcb-xkb1
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: ${{ matrix.qt_arch }}
+          modules: ${{ env.QT_MODULES }}
+          cache: true
+          setup-python: false   # keep the Python 3.12 from Setup Python (nheri-simcenter needs <3.13)
+
+      - name: Install Conan
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "conan>=2,<3"
+          conan profile detect --force
+          conan profile show
+
+      - name: Cache Conan packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.conan2/p
+          key: conan-${{ matrix.os }}-${{ hashFiles('EE-UQ/conanfile.py') }}
+          restore-keys: conan-${{ matrix.os }}-
+
+      - name: Build (Linux)
+        if: runner.os == 'Linux'
+        working-directory: EE-UQ
+        env:
+          CMAKE_PREFIX_PATH: ${{ env.QT_ROOT_DIR }}
+        run: bash ./makeLinux.sh
+
+      - name: Build (macOS)
+        if: runner.os == 'macOS'
+        working-directory: EE-UQ
+        env:
+          CMAKE_PREFIX_PATH: ${{ env.QT_ROOT_DIR }}
+        run: bash ./makeMac.sh
+
+      - name: Locate MSVC (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" `
+                 -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
+                 -property installationPath
+          "VCVARS=$vs\VC\Auxiliary\Build\vcvars64.bat" >> $env:GITHUB_ENV
+          "QT=$env:QT_ROOT_DIR" >> $env:GITHUB_ENV
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        working-directory: EE-UQ
+        shell: cmd
+        run: call makeWin.bat
+
+      # Artifacts are what step 2 (run examples through the app) will consume
+      - name: Upload app (Linux)
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: EE-UQ-linux
+          path: EE-UQ/build/EE_UQ
+          retention-days: 7
+
+      - name: Package app (macOS)
+        if: runner.os == 'macOS'
+        working-directory: EE-UQ/build
+        run: tar czf EE-UQ-mac.tgz EE_UQ.app
+
+      - name: Upload app (macOS)
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: EE-UQ-mac
+          path: EE-UQ/build/EE-UQ-mac.tgz
+          retention-days: 7
+
+      - name: Upload app (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: EE-UQ-windows
+          path: EE-UQ/build/EE_UQ_Windows_Download
+          retention-days: 7
