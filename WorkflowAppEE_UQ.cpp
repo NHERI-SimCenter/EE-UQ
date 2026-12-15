@@ -146,6 +146,7 @@ WorkflowAppEE_UQ::WorkflowAppEE_UQ(RemoteService *theService, QWidget *parent)
 	    this, SLOT(processResults(QString&)));
     connect(localApp,SIGNAL(runComplete()),
 	    this, SLOT(runComplete()));
+    connect(localApp, SIGNAL(runComplete()), this, SIGNAL(sendLocalRunComplete())); // CLI waits on this
     connect(localApp,SIGNAL(sendErrorMessage(QString)),
 	    this,SLOT(errorMessage(QString)));
     connect(localApp,SIGNAL(sendStatusMessage(QString)),
@@ -413,8 +414,10 @@ WorkflowAppEE_UQ::outputToJSON(QJsonObject &jsonObjectTop) {
     if (result == false)
         return result;
 
-    // sy - to save results
-    result = theResults->outputToJSON(jsonObjectTop);
+    // sy - to save results (in their own object, as quoFEM; CI compares uqResults)
+    QJsonObject uqResObj;
+    result = theResults->outputToJSON(uqResObj);
+    jsonObjectTop["uqResults"]=uqResObj;
     if (result == false)
         return result;
 
@@ -480,6 +483,7 @@ WorkflowAppEE_UQ::clear(void)
 {
     theGI->clear();
     theSIM->clear();
+    theResults->clear();
 }
 
 bool
@@ -542,7 +546,6 @@ WorkflowAppEE_UQ::inputFromJSON(QJsonObject &jsonObject)
     */
 
     theEventSelection->inputFromJSON(jsonObject);
-    theRVs->inputFromJSON(jsonObject);
     theRunWidget->inputFromJSON(jsonObject);
 
     if (jsonObject.contains("EDP")) {
@@ -558,6 +561,11 @@ WorkflowAppEE_UQ::inputFromJSON(QJsonObject &jsonObject)
     if (theUQ_Selection->inputFromJSON(jsonObject) == false)
        this->errorMessage("EE_UQ: failed to read UQ Method data");
 
+    // RVs after UQ (as quoFEM): each RV is created with the UQ engine's current defaults, so
+    // loaded before UQ they get Dakota's distribution list and e.g. a SimCenterUQ
+    // "Truncated exponential" RV is lost (eeuq-0011)
+    theRVs->inputFromJSON(jsonObject);
+
     if (theAnalysisSelection->inputFromJSON(jsonObject) == false)
         this->errorMessage("EE_UQ: failed to read FEM Method data");
 
@@ -567,9 +575,35 @@ WorkflowAppEE_UQ::inputFromJSON(QJsonObject &jsonObject)
     // sy - to display results
     auto* theNewResults = theUQ_Selection->getResults();
 
-    if (theNewResults->inputFromJSON(jsonObject) == false)
-        this->errorMessage("EE_UQ: failed to read RES Method data");
-    theResults->setResultWidget(theNewResults);
+    // results now saved in uqResults; older files have them at top level
+    if (theNewResults != NULL) {
+      if (jsonObject.value("uqResults").isObject()) {
+        QJsonObject uqRes = jsonObject.value("uqResults").toObject();
+        if (theNewResults->inputFromJSON(uqRes) == false)
+          this->errorMessage("EE_UQ: failed to read RES data");
+      } else if (jsonObject.contains("resultType")) {
+        if (theNewResults->inputFromJSON(jsonObject) == false)
+          this->errorMessage("EE_UQ: failed to read RES data");
+      }
+    }
+
+    //
+    // swap in the new results widget, as done in processResults (setResultWidget would
+    // nest it inside the old one, which clear() and outputToJSON() then never reach)
+    //
+
+    if (theNewResults != NULL && theNewResults != theResults) {
+      connect(theNewResults,SIGNAL(sendStatusMessage(QString)), this,SLOT(statusMessage(QString)));
+      connect(theNewResults,SIGNAL(sendErrorMessage(QString)), this,SLOT(errorMessage(QString)));
+
+      QWidget *oldResults = theComponentSelection->swapComponent(QString("RES"), theNewResults);
+      if (oldResults != NULL) {
+        disconnect(oldResults,SIGNAL(sendErrorMessage(QString)), this,SLOT(errorMessage(QString)));
+        disconnect(oldResults,SIGNAL(sendFatalMessage(QString)), this,SLOT(fatalMessage(QString)));
+        delete oldResults;
+      }
+      theResults = theNewResults;
+    }
 
     this->statusMessage("Done Loading File");
     
@@ -649,6 +683,7 @@ WorkflowAppEE_UQ::setUpForApplicationRun(QString &workingDir, QString &subDir) {
 	QString msg("The Program stopped, it was about to recursivily remove: ");
 	msg.append(tmpDirectory);
 	fatalMessage(msg);
+	emit sendLocalRunComplete(); // run never starts; CLI waits on this
 	return;	
       }
     }
@@ -661,10 +696,12 @@ WorkflowAppEE_UQ::setUpForApplicationRun(QString &workingDir, QString &subDir) {
     //theSIM->copyFiles(templateDirectory);
     if (theSIM->copyFiles(templateDirectory) == false) {
       errorMessage("Workflow Failed to start as SIM failed in copyFiles");
+      emit sendLocalRunComplete(); // run never starts; CLI waits on this
       return;
     }
     if (theEventSelection->copyFiles(templateDirectory) == false) {
       errorMessage("Workflow Failed to start as EVENT failed in copyFiles");
+      emit sendLocalRunComplete(); // run never starts; CLI waits on this
       return;
     }
     theAnalysisSelection->copyFiles(templateDirectory);
@@ -680,12 +717,14 @@ WorkflowAppEE_UQ::setUpForApplicationRun(QString &workingDir, QString &subDir) {
 
     QFile file(inputFile);
     if (!file.open(QFile::WriteOnly | QFile::Text)) {
-        //errorMessage();
+        errorMessage(QString("Workflow Failed to start, could not write ") + inputFile);
+        emit sendLocalRunComplete(); // run never starts; CLI waits on this
         return;
     }
     QJsonObject json;
     if (this->outputToJSON(json) == false) {
         this->errorMessage("WorkflowApp - failed in outputToJson");
+        emit sendLocalRunComplete(); // run never starts; CLI waits on this
         return;
     }
     json["runDir"]=tmpDirectory;

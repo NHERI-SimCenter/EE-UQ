@@ -1,11 +1,14 @@
 name: Build
 
 # EE-UQ CI, following quoFEM's .github/workflows/build.yml.
-#   Step 1 (this file for now): build the app on Linux, macOS and Windows using the same
-#           scripts developers use (makeLinux.sh, makeMac.sh, makeWin.bat).
-#   Step 2 (later): build the backend, fetch Dakota + OpenSees and run the examples listed in
-#           Examples/ExamplesCI.txt through the app (EE_UQ -t <sec> -o run.json input.json),
-#           comparing uqResults against Examples/<ex>/out/runSave.json.
+#   Step 1: build the app on Linux, macOS and Windows using the same scripts developers
+#           use (makeLinux.sh, makeMac.sh, makeWin.bat).
+#   Step 2: build the backend (all 3 OSes); on Linux and macOS fetch Dakota + OpenSees and run
+#           the examples listed in Examples/ExamplesCI.txt by launching the app itself
+#           (EE_UQ -t <sec> -o run.json Examples/<ex>/src/input.json), then check the results
+#           it saves (uqResults in run.json) against Examples/<ex>/out/runSave.json with
+#           SimCenterBackendApplications/test/testUQ/compareUQResults.py
+#           Preferences come from SIMCENTER_* env vars (see SimCenterPreferences.cpp).
 
 on:
   push:
@@ -20,6 +23,9 @@ on:
       shark_ref:
         description: QS3hark branch/tag/sha to build against
         default: master
+      backend_ref:
+        description: SimCenterBackendApplications branch/tag/sha to run examples with
+        default: master
 
 concurrency:
   group: build-${{ github.ref }}
@@ -28,6 +34,10 @@ concurrency:
 env:
   QT_VERSION: 6.10.2
   QT_MODULES: qtcharts qtwebengine qtwebchannel qtpositioning qt3d
+  # (not DAKOTA_VERSION: the backend build scripts read that as the 624-style number)
+  DAKOTA_RELEASE: 6.24.0
+  # OpenSees: CI artifacts until OpenSees publishes release assets (expire 2027-03-13)
+  OPENSEES_RUN_ID: 49158192849
 
 jobs:
   build:
@@ -39,10 +49,20 @@ jobs:
         include:
           - os: ubuntu-24.04
             qt_arch: linux_gcc_64
+            backend: true
+            examples: true
+            dakota_asset: dakota-6.24.0-public-rhel8.Linux.x86_64-cli.tar.gz
+            opensees_artifact: OpenSees_Ubuntu
           - os: macos-15            # arm64
             qt_arch: clang_64
-          - os: windows-2022
+            backend: true
+            examples: true
+            dakota_asset: dakota-6.24.0-public-darwin.Darwin.arm64-cli.tar.gz
+            opensees_artifact: OpenSees_Mac
+          - os: windows-2022        # backend built (MKL from pip); examples not run yet
             qt_arch: win64_msvc2022_64
+            backend: true
+            examples: false
 
     steps:
       # SimCenter scripts expect sibling folders: EE-UQ/, SimCenterCommon/ and QS3hark/
@@ -64,6 +84,14 @@ jobs:
           repository: NHERI-SimCenter/QS3hark
           ref: ${{ github.event.inputs.shark_ref || 'master' }}
           path: QS3hark
+
+      - name: Checkout SimCenterBackendApplications
+        if: matrix.backend
+        uses: actions/checkout@v4
+        with:
+          repository: NHERI-SimCenter/SimCenterBackendApplications
+          ref: ${{ github.event.inputs.backend_ref || 'master' }}
+          path: SimCenterBackendApplications
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -110,7 +138,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.conan2/p
-          key: conan-${{ matrix.os }}-${{ hashFiles('EE-UQ/conanfile.py') }}
+          key: conan-${{ matrix.os }}-${{ hashFiles('EE-UQ/conanfile.py', 'SimCenterBackendApplications/conanfile.py') }}
           restore-keys: conan-${{ matrix.os }}-
 
       - name: Build (Linux)
@@ -172,3 +200,158 @@ jobs:
           name: EE-UQ-windows
           path: EE-UQ/build/EE_UQ_Windows_Download
           retention-days: 7
+
+      # ---------------------------------------------------------------------
+      # Step 2: run examples through the app (Linux, macOS)
+      # ---------------------------------------------------------------------
+
+      - name: Backend system packages (Linux)
+        if: matrix.examples && runner.os == 'Linux'
+        run: sudo apt-get install -y liblapack-dev libblas-dev xvfb
+
+      - name: Backend system packages (macOS)
+        if: matrix.examples && runner.os == 'macOS'
+        run: brew install libomp
+
+      - name: Build backend (Linux)
+        if: matrix.examples && runner.os == 'Linux'
+        working-directory: SimCenterBackendApplications
+        run: bash ./makeLinux.sh
+
+      - name: Build backend (macOS)
+        if: matrix.examples && runner.os == 'macOS'
+        working-directory: SimCenterBackendApplications
+        run: bash ./makeMac.sh
+
+      # LAPACK for nataf_gsa: MKL from PyPI instead of a full Intel oneAPI install
+      - name: MKL for backend (Windows)
+        if: matrix.backend && runner.os == 'Windows'
+        shell: bash
+        run: |
+          python -m pip install mkl-devel
+          prefix=$(python -c 'import sys; print(sys.prefix)')
+          echo "MKLROOT=$prefix\\Library"   >> "$GITHUB_ENV"
+          echo "BLA_VENDOR=Intel10_64_dyn"   >> "$GITHUB_ENV"
+          echo "$prefix\\Library\\bin"     >> "$GITHUB_PATH"
+          ls "$prefix/Library/lib" | grep -i mkl_rt
+
+      - name: Build backend (Windows)
+        if: matrix.backend && runner.os == 'Windows'
+        working-directory: SimCenterBackendApplications
+        shell: cmd
+        run: call makeWIN.bat
+
+      - name: Cache Dakota
+        if: matrix.examples
+        id: dakota-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/dakota
+          key: dakota-${{ matrix.dakota_asset }}
+
+      - name: Download Dakota
+        if: matrix.examples && steps.dakota-cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/dakota"
+          gh release download "v${DAKOTA_RELEASE}" -R snl-dakota/dakota \
+            -p "${{ matrix.dakota_asset }}" -D "$RUNNER_TEMP"
+          tar xzf "$RUNNER_TEMP/${{ matrix.dakota_asset }}" -C "$RUNNER_TEMP/dakota" --strip-components=1
+
+      - name: Download OpenSees
+        if: matrix.examples
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.opensees_artifact }}
+          repository: OpenSees/OpenSees
+          run-id: ${{ env.OPENSEES_RUN_ID }}
+          # artifacts of another repo: use repo/org secret OPENSEES_TOKEN (read-only PAT) if set
+          github-token: ${{ secrets.OPENSEES_TOKEN || github.token }}
+          path: ${{ runner.temp }}/opensees
+
+      - name: Python packages for the workflow
+        if: matrix.examples
+        run: python -m pip install "nheri-simcenter[eeuq]>=0.9.51"
+
+      - name: Set SimCenter preferences
+        if: matrix.examples
+        run: |
+          chmod +x "$RUNNER_TEMP/opensees/bin/"* || true
+          echo "SIMCENTER_BACKEND=$GITHUB_WORKSPACE/SimCenterBackendApplications" >> "$GITHUB_ENV"
+          echo "SIMCENTER_DAKOTA=$RUNNER_TEMP/dakota/bin/dakota"                  >> "$GITHUB_ENV"
+          echo "SIMCENTER_OPENSEES=$RUNNER_TEMP/opensees/bin/OpenSees"            >> "$GITHUB_ENV"
+          echo "SIMCENTER_PYTHON=$(python -c 'import sys; print(sys.executable)')" >> "$GITHUB_ENV"
+          echo "TCL_LIBRARY=$RUNNER_TEMP/opensees/library"                        >> "$GITHUB_ENV"
+
+      - name: Sanity check tools
+        if: matrix.examples
+        run: |
+          ls "$SIMCENTER_BACKEND/applications/Workflow/sWHALE.py"
+          "$SIMCENTER_DAKOTA" --version
+          echo 'puts "OpenSees ok"; exit' | "$SIMCENTER_OPENSEES"
+          "$SIMCENTER_PYTHON" -c "import numpy, scipy, pandas; print('python ok')"
+
+      - name: Run examples
+        if: matrix.examples
+        timeout-minutes: 90
+        env:
+          EXAMPLE_TIMEOUT: 1200   # seconds allowed for each example run
+        run: |
+          EX_DIR="$GITHUB_WORKSPACE/EE-UQ/Examples"
+          COMPARE="$SIMCENTER_BACKEND/test/testUQ/compareUQResults.py"
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            APP="xvfb-run -a $GITHUB_WORKSPACE/EE-UQ/build/EE_UQ"
+          else
+            APP="$GITHUB_WORKSPACE/EE-UQ/build/EE_UQ.app/Contents/MacOS/EE_UQ"
+          fi
+
+          # one example folder per line; blank lines and # comments ignored
+          EXAMPLES=$(tr -d '\r' < "$EX_DIR/ExamplesCI.txt" | sed 's/#.*//' | xargs)
+          [ -n "$EXAMPLES" ] || { echo "::error::no examples in ExamplesCI.txt"; exit 1; }
+          echo "Examples: $EXAMPLES"
+
+          failed=""
+          for ex in $EXAMPLES; do
+            echo "::group::$ex"
+            export SIMCENTER_WORKDIR="$RUNNER_TEMP/runs/$ex"
+            mkdir -p "$SIMCENTER_WORKDIR"
+            ref="$EX_DIR/$ex/out/runSave.json"
+            out="$SIMCENTER_WORKDIR/run.json"
+            start=$SECONDS
+
+            # app exit code: 0 results, 1 no results (load/run failed), 3 timeout, 4 cannot write output
+            rc=0
+            $APP -t "$EXAMPLE_TIMEOUT" -o "$out" "$EX_DIR/$ex/src/input.json" || rc=$?
+            echo "$ex: app exit code $rc after $((SECONDS - start)) s"
+
+            if [ ! -f "$ref" ]; then
+              msg="no reference results $ex/out/runSave.json"
+            elif [ "$rc" = 3 ]; then
+              msg="run did not finish within $EXAMPLE_TIMEOUT s"
+            elif [ "$rc" != 0 ]; then
+              msg="run produced no results (app exit code $rc)"
+            elif "$SIMCENTER_PYTHON" "$COMPARE" "$ref" "$out"; then
+              msg=""
+            else
+              msg="results do not match reference"
+            fi
+
+            if [ -z "$msg" ]; then
+              echo "$ex: PASS"
+            else
+              echo "::error::$ex: $msg (see log; run dir with debug.log in the artifact)"
+              failed="$failed $ex"
+            fi
+            echo "::endgroup::"
+          done
+          [ -z "$failed" ] || { echo "Failed:$failed"; exit 1; }
+
+      - name: Upload example run directories
+        if: matrix.examples && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: EE-UQ-examples-${{ runner.os }}
+          path: ${{ runner.temp }}/runs
+          retention-days: 7
+          if-no-files-found: ignore
