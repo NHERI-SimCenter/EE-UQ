@@ -1,0 +1,427 @@
+{
+    "Applications": {
+        "EDP": {
+            "Application": "StandardEarthquakeEDP",
+            "ApplicationData": {
+            }
+        },
+        "Events": [
+            {
+                "Application": "Site Response",
+                "ApplicationData": {
+                },
+                "EventClassification": "Earthquake"
+            }
+        ],
+        "Modeling": {
+            "Application": "MDOF_BuildingModel",
+            "ApplicationData": {
+            }
+        },
+        "Simulation": {
+            "Application": "OpenSees-Simulation",
+            "ApplicationData": {
+            }
+        },
+        "UQ": {
+            "Application": "Dakota-UQ",
+            "ApplicationData": {
+            }
+        }
+    },
+    "DefaultValues": {
+        "driverFile": "driver",
+        "edpFiles": [
+            "EDP.json"
+        ],
+        "filenameAIM": "AIM.json",
+        "filenameDL": "BIM.json",
+        "filenameEDP": "EDP.json",
+        "filenameEVENT": "EVENT.json",
+        "filenameSAM": "SAM.json",
+        "filenameSIM": "SIM.json",
+        "rvFiles": [
+            "AIM.json",
+            "SAM.json",
+            "EVENT.json",
+            "SIM.json"
+        ],
+        "workflowInput": "scInput.json",
+        "workflowOutput": "EDP.json"
+    },
+    "EDP": {
+        "type": "StandardEarthquakeEDP"
+    },
+    "Events": [
+        {
+            "author": "SimCenter  Response Tool",
+            "basicSettings": {
+                "OpenSeesPath": "Input the full path of OpenSees excutable.",
+                "dampingCoeff": 90,
+                "dashpotCoeff": 360,
+                "eSizeH": 0.25,
+                "eSizeV": 0.25,
+                "groundMotion": "/Users/fmckenna/NHERI/EE-UQ/Examples/eeuq-0002/src/motion.json",
+                "groundWaterTable": 0,
+                "rockDen": 2,
+                "rockVs": 180,
+                "seed": 188,
+                "simType": "2D1D",
+                "slopex1": 0,
+                "slopex2": 0
+            },
+            "materials": [
+                {
+                    "COV": 0.1,
+                    "E": 168480,
+                    "Ly": 1,
+                    "Variable": "Vs",
+                    "concurrency": 4,
+                    "density": 2,
+                    "id": 1,
+                    "mean": 180,
+                    "poisson": 0.3,
+                    "realization": 100,
+                    "type": "Elastic_Random"
+                },
+                {
+                    "E": 168480,
+                    "density": 2,
+                    "id": 2,
+                    "poisson": 0.3,
+                    "type": "Elastic"
+                }
+            ],
+            "name": "Configuration of Site Response Analysis of A Demo ",
+            "soilProfile": {
+                "soilLayers": [
+                    {
+                        "Dr": 0.5,
+                        "color": "#64B5F6",
+                        "density": 2,
+                        "eSize": 0.2,
+                        "hPerm": 1e-07,
+                        "id": 1,
+                        "material": 1,
+                        "name": "Layer 1",
+                        "thickness": 3,
+                        "uBulk": 2200000,
+                        "vPerm": 1e-07,
+                        "void": 0.5,
+                        "vs": 180
+                    },
+                    {
+                        "Dr": 0.4663,
+                        "color": "Black",
+                        "density": 2,
+                        "eSize": 0,
+                        "hPerm": 1e-07,
+                        "id": 2,
+                        "material": 2,
+                        "name": "Rock",
+                        "thickness": 0,
+                        "uBulk": 2200000,
+                        "vPerm": 1e-07,
+                        "void": 0.66011,
+                        "vs": 180
+                    }
+                ]
+            }
+        }
+    ],
+    "GeneralInformation": {
+        "NumberOfStories": 1,
+        "PlanArea": 129600,
+        "YearBuilt": 1990,
+        "depth": 360,
+        "height": 144,
+        "location": {
+            "latitude": 37.8715,
+            "longitude": -122.273
+        },
+        "name": "",
+        "planArea": 129600,
+        "stories": 1,
+        "units": {
+            "force": "kips",
+            "length": "in",
+            "temperature": "C",
+            "time": "sec"
+        },
+        "width": 360
+    },
+    "Modeling": {
+        "Bx": 0.1,
+        "By": 0.1,
+        "Fyx": 1000000,
+        "Fyy": 1000000,
+        "Krz": 10000000000,
+        "Kx": 100,
+        "Ky": 100,
+        "ModelData": [
+            {
+                "Fyx": 1000000,
+                "Fyy": 1000000,
+                "Ktheta": 10000000000,
+                "bx": 0.1,
+                "by": 0.1,
+                "height": 144,
+                "kx": 100,
+                "ky": 100,
+                "weight": 144
+            }
+        ],
+        "dampingRatio": 0.02,
+        "height": 144,
+        "massX": 0,
+        "massY": 0,
+        "numStories": 1,
+        "randomVar": [
+        ],
+        "responseX": 0,
+        "responseY": 0,
+        "type": "MDOF_BuildingModel",
+        "weight": 144
+    },
+    "Simulation": {
+        "Application": "OpenSees-Simulation",
+        "algorithm": "Newton",
+        "analysis": "Transient -numSubLevels 2 -numSubSteps 10",
+        "convergenceTest": "NormUnbalance 1.0e-2 10",
+        "dampingModel": "Rayleigh Damping",
+        "firstMode": 1,
+        "integration": "Newmark 0.5 0.25",
+        "modalRayleighTangentRatio": 0,
+        "numModesModal": 1,
+        "rayleighTangent": "Initial",
+        "secondMode": 0,
+        "solver": "Umfpack"
+    },
+    "UQ": {
+        "parallelExecution": true,
+        "samplingMethodData": {
+            "method": "LHS",
+            "samples": 20,
+            "seed": 188
+        },
+        "saveWorkDir": true,
+        "uqType": "Forward Propagation"
+    },
+    "correlationMatrix": [
+        1
+    ],
+    "localAppDir": "/Users/fmckenna/NHERI/SimCenterBackendApplications",
+    "randomVariables": [
+        {
+            "distribution": "Normal",
+            "inputType": "Parameters",
+            "mean": 10,
+            "name": "dummy",
+            "refCount": 0,
+            "stdDev": 1,
+            "value": "RV.dummy",
+            "variableClass": "Uncertain"
+        }
+    ],
+    "remoteAppDir": "/Users/fmckenna/NHERI/SimCenterBackendApplications",
+    "runType": "runningLocal",
+    "uqResults": {
+        "resultType": "SimCenterUQResultsSampling",
+        "spreadsheet": {
+            "data": [
+                1,
+                11.61814715,
+                134.275,
+                760.093,
+                2.83262,
+                0.019671,
+                0.019671,
+                2,
+                9.517820727,
+                151.142,
+                822.533,
+                3.06534,
+                0.0212871,
+                0.0212871,
+                3,
+                9.850163266,
+                156.239,
+                805.664,
+                3.00258,
+                0.0208512,
+                0.0208512,
+                4,
+                8.596302592,
+                136.349,
+                764.267,
+                2.84819,
+                0.0197791,
+                0.0197791,
+                5,
+                8.050181171,
+                135.337,
+                762.97,
+                2.84336,
+                0.0197455,
+                0.0197455,
+                6,
+                10.2883537,
+                138.84,
+                770.356,
+                2.87092,
+                0.0199369,
+                0.0199369,
+                7,
+                10.57624169,
+                140.91,
+                777.457,
+                2.89743,
+                0.020121,
+                0.020121,
+                8,
+                9.443057367,
+                150.099,
+                803.274,
+                2.9937,
+                0.0207896,
+                0.0207896,
+                9,
+                9.254656675,
+                135.449,
+                762.412,
+                2.84127,
+                0.019731,
+                0.019731,
+                10,
+                9.930116261,
+                136.58,
+                764.646,
+                2.8496,
+                0.0197889,
+                0.0197889,
+                11,
+                9.668177223,
+                145.358,
+                790.299,
+                2.94535,
+                0.0204538,
+                0.0204538,
+                12,
+                9.015353168,
+                155.507,
+                802.197,
+                2.98967,
+                0.0207616,
+                0.0207616,
+                13,
+                8.91736168,
+                135.152,
+                762.723,
+                2.84244,
+                0.0197392,
+                0.0197392,
+                14,
+                12.42038323,
+                146.043,
+                911.955,
+                3.3985,
+                0.0236007,
+                0.0236007,
+                15,
+                10.45390169,
+                136.93,
+                766.185,
+                2.85535,
+                0.0198288,
+                0.0198288,
+                16,
+                10.04031191,
+                138.797,
+                770.263,
+                2.87057,
+                0.0199345,
+                0.0199345,
+                17,
+                10.85417795,
+                147.746,
+                786.371,
+                2.93065,
+                0.0203518,
+                0.0203518,
+                18,
+                11.06229299,
+                135.527,
+                763.623,
+                2.8458,
+                0.0197625,
+                0.0197625,
+                19,
+                10.24116344,
+                156.984,
+                808.738,
+                3.01403,
+                0.0209307,
+                0.0209307,
+                20,
+                10.74645744,
+                135.486,
+                763.388,
+                2.84492,
+                0.0197564,
+                0.0197564
+            ],
+            "headings": [
+                "Run #",
+                "dummy",
+                "1-PFA-0-1",
+                "1-PFA-1-1",
+                "1-PFD-1-1",
+                "1-PID-1-1",
+                "1-PRD-1-1",
+                ""
+            ],
+            "isSurrogate": false,
+            "nrv": 1,
+            "numCol": 7,
+            "numRow": 20
+        },
+        "summary": [
+            {
+                "kurtosis": 2.005696817843866,
+                "mean": 142.4375,
+                "name": "1-PFA-0-1",
+                "skewness": 0.7297867207773266,
+                "stdDev": 7.954974044749084
+            },
+            {
+                "kurtosis": 11.205596905376831,
+                "mean": 785.9707000000001,
+                "name": "1-PFA-1-1",
+                "skewness": 2.5771789409458674,
+                "stdDev": 35.452316151936294
+            },
+            {
+                "kurtosis": 11.194913196495014,
+                "mean": 2.9291145,
+                "name": "1-PFD-1-1",
+                "skewness": 2.575187855631525,
+                "stdDev": 0.13211773582978728
+            },
+            {
+                "kurtosis": 11.195026173341121,
+                "mean": 0.020341065,
+                "name": "1-PID-1-1",
+                "skewness": 2.5752091959521093,
+                "stdDev": 0.0009174857797693362
+            },
+            {
+                "kurtosis": 11.195026173341121,
+                "mean": 0.020341065,
+                "name": "1-PRD-1-1",
+                "skewness": 2.5752091959521093,
+                "stdDev": 0.0009174857797693362
+            }
+        ]
+    },
+    "workingDir": "/private/tmp/claude-501/s/179663065043/scratchpad/runs/eeuq-0002/LocalWorkDir"
+}
