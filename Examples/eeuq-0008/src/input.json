@@ -285,9 +285,9 @@
                     "firstMode": 1,
                     "integration": "Newmark 0.5 0.25",
                     "modalRayleighTangentRatio": 0,
-                    "numModesModal": -1,
+                    "numModesModal": 10,
                     "rayleighTangent": "Initial",
-                    "secondMode": -1,
+                    "secondMode": 10,
                     "solver": "Umfpack"
                 }
             },
@@ -305,7 +305,7 @@
                     "firstMode": 1,
                     "integration": "Newmark 0.5 0.25",
                     "modalRayleighTangentRatio": 0,
-                    "numModesModal": -1,
+                    "numModesModal": 10,
                     "rayleighTangent": "Initial",
                     "secondMode": -1,
                     "solver": "Umfpack"
