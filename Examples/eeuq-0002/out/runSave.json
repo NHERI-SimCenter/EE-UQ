@@ -65,7 +65,6 @@
                 "groundWaterTable": 0,
                 "rockDen": 2,
                 "rockVs": 180,
-                "seed": 188,
                 "simType": "2D1D",
                 "slopex1": 0,
                 "slopex2": 0
@@ -423,5 +422,5 @@
             }
         ]
     },
-    "workingDir": "/private/tmp/claude-501/s/179663065043/scratchpad/runs/eeuq-0002/LocalWorkDir"
+    "workingDir": "/private/tmp/claude-501/s/179663065043/scratchpad/runs/eeuq-0002-a/LocalWorkDir"
 }

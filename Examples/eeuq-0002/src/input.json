@@ -43,7 +43,6 @@
                 "eSizeV": 0.25,
                 "groundMotion": "{Current_Dir}/motion.json",
                 "groundWaterTable": 0,
-                "seed": 188,
                 "rockDen": 2,
                 "rockVs": 180,
                 "simType": "2D1D",
