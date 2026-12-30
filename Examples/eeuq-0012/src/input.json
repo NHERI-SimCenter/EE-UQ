@@ -31,26 +31,6 @@
             }
         }
     },
-    "DefaultValues": {
-        "driverFile": "driver",
-        "edpFiles": [
-            "EDP.json"
-        ],
-        "filenameAIM": "AIM.json",
-        "filenameDL": "BIM.json",
-        "filenameEDP": "EDP.json",
-        "filenameEVENT": "EVENT.json",
-        "filenameSAM": "SAM.json",
-        "filenameSIM": "SIM.json",
-        "rvFiles": [
-            "AIM.json",
-            "SAM.json",
-            "EVENT.json",
-            "SIM.json"
-        ],
-        "workflowInput": "scInput.json",
-        "workflowOutput": "EDP.json"
-    },
     "EDP": {
         "EDP": [
             {"name": "pga_x"},

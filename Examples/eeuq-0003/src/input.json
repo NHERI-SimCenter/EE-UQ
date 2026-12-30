@@ -106,7 +106,7 @@
         "secondMode": 2,
         "solver": "Umfpack"
     },
-    "StructuralInformation": {
+    "Modeling": {
         "centroidNodes": [
             11,
             12,

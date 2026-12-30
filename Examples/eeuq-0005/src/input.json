@@ -10,7 +10,7 @@
                 "Application": "StochasticGroundMotion",
                 "ApplicationData": {
                     "modelName": "VlachosSiteSpecificEQ",
-                    "seed": 500
+                    "seed": "RV.StochasticSeed"
                 },
                 "EventClassification": "Earthquake"
             }
@@ -43,7 +43,7 @@
             "momentMagnitude": "RV.M",
             "protectModel": false,
             "ruptureDist": "RV.R",
-            "seed": 500,
+            "seed": "RV.StochasticSeed",
             "type": "StochasticMotion",
             "vs30": "RV.V"
         }
@@ -84,7 +84,7 @@
         "secondMode": 2,
         "solver": "Umfpack"
     },
-    "StructuralInformation": {
+    "Modeling": {
         "centroidNodes": [
             1,
             2,

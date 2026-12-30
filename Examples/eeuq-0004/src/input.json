@@ -104,7 +104,7 @@
         "secondMode": 2,
         "solver": "Umfpack"
     },
-    "StructuralInformation": {
+    "Modeling": {
         "folderName": "Test",
         "numStories": 3,
         "pathDataFolder": "{Current_Dir}/Test",

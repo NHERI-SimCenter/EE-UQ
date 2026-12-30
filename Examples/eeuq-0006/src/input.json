@@ -30,26 +30,6 @@
             }
         }
     },
-    "DefaultValues": {
-        "driverFile": "driver",
-        "edpFiles": [
-            "EDP.json"
-        ],
-        "filenameBIM": "BIM.json",
-        "filenameDL": "BIM.json",
-        "filenameEDP": "EDP.json",
-        "filenameEVENT": "EVENT.json",
-        "filenameSAM": "SAM.json",
-        "filenameSIM": "SIM.json",
-        "rvFiles": [
-            "BIM.json",
-            "SAM.json",
-            "EVENT.json",
-            "SIM.json"
-        ],
-        "workflowInput": "dakota.json",
-        "workflowOutput": "EDP.json"
-    },
     "EDP": {
         "type": "StandardEarthquakeEDP"
     },
@@ -120,7 +100,7 @@
         "secondMode": 0,
         "solver": "Umfpack"
     },
-    "StructuralInformation": {
+    "Modeling": {
         "Bx": 0.1,
         "By": 0.1,
         "Fyx": 1,

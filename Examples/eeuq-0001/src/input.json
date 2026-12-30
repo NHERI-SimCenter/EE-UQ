@@ -89,7 +89,7 @@
         "secondMode": 6,
         "solver": "Umfpack"
     },
-    "StructuralInformation": {
+    "Modeling": {
         "Bx": 0.1,
         "By": 0.1,
         "Fyx": 1000000,
