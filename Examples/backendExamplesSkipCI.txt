@@ -2,4 +2,4 @@
 # (.github/workflows/examples.yml there runs them without the interface).
 # one per line:  <example>  # why
 
-eeuq-0002  # model.tcl and the motions are made when the interface runs it; no out/uq_results.json yet
+eeuq-0002  # model.tcl and the motions are made when the interface runs it
