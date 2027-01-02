@@ -141,7 +141,7 @@ For the low-fidelity model, again select the **OpenSees** FE application. But to
 
       **Standard Earthquake** gives the repose values on each floor (Peak floor acceleration, peak floor displacement, peak inter-story drift), where the locations of floors are identified from the response node specified in the **SIM tab** as each floor. Notice that each of the 10 nodes we specified corresponds to the ground floor, first-floor ceiling, second-floor ceiling, ...., and ninth-floor ceiling.
 
-7. The **RV tab** is pre-populated with the variable ``M`` when we specified ``M`` in the **EVT tab**. Let us assume the Gutenberg-Richter model truncated in interval [6, 8], which lead to a truncated exponential distribution. The parameter of the distribution is taken to be :math:`0.9ln(10)=2.0723`. 
+7. The **RV tab** is pre-populated with the variable ``M`` when we specified ``M`` in the **EVT tab**. Let us assume the Gutenberg-Richter model truncated in interval [5.25, 7.2], which lead to a truncated exponential distribution. The parameter of the distribution is taken to be :math:`0.9ln(10)=2.0723`. 
 
 
       .. figure:: figures/ee11_RV.png
@@ -200,7 +200,7 @@ Run the Analysis
 Comparison to High-fidelity-only and low-fidelity-only simulations
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Only for validation purposes, high-fidelity simulations are performed 1000 times and the resulting statistics (reference) are compared with the above multifidelity (MF) estimates. Recall that the estimation was based on 32 high-fidelity (HF) simulations and 1027 low-fidelity (LF) simulations.  
+Only for validation purposes, high-fidelity simulations are performed 1000 times and the resulting statistics (reference) are compared with the above multifidelity (MF) estimates. Recall that the estimation was based on 32 high-fidelity (HF) simulations and 1207 low-fidelity (LF) simulations.  
 
    .. figure:: figures/ee11_res1_seed30.svg
          :name: UQ inputs
